@@ -1,0 +1,3 @@
+add_executable(vecsearch_quickstart quickstart.cpp)
+target_link_libraries(vecsearch_quickstart PRIVATE vecsearch::vecsearch)
+target_compile_options(vecsearch_quickstart PRIVATE ${VECSEARCH_WARNINGS})

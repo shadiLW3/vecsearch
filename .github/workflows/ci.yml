@@ -1,0 +1,61 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    name: ${{ matrix.os }} / ${{ matrix.compiler }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            compiler: gcc
+            cxx: g++
+          - os: ubuntu-latest
+            compiler: clang
+            cxx: clang++
+          - os: macos-latest
+            compiler: apple-clang
+            cxx: clang++
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVECSEARCH_WERROR=ON -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --parallel 4
+      - name: Test portable kernels
+        run: ctest --test-dir build --output-on-failure --parallel 4
+        env:
+          VECSEARCH_FORCE_SCALAR: "1"
+      - name: Smoke benchmark
+        run: |
+          ./build/tools/vecsearch_gen --out smoke --n 20000 --queries 200 --dim 64
+          ./build/tools/vecsearch_bench --base smoke_base.fvecs --query smoke_query.fvecs --ef 20,80
+          ./build/examples/vecsearch_quickstart
+
+  sanitizers:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: address and undefined behavior sanitizers
+            flags: -DVECSEARCH_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug
+          - name: thread sanitizer
+            flags: -DVECSEARCH_TSAN=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build ${{ matrix.flags }} -DVECSEARCH_BUILD_TOOLS=OFF -DVECSEARCH_BUILD_EXAMPLES=OFF
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

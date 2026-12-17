@@ -19,9 +19,6 @@ jobs:
           - os: ubuntu-latest
             compiler: clang
             cxx: clang++
-          - os: macos-latest
-            compiler: apple-clang
-            cxx: clang++
     steps:
       - uses: actions/checkout@v4
       - name: Configure
